@@ -1,0 +1,492 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SYS.QUOTA // MK-VII TELEMETRY</title>
+<style>
+  :root {
+    --bg: #030a10;
+    --panel: rgba(5, 22, 34, 0.88);
+    --cyan: #00f3ff;
+    --cyan-dim: rgba(0, 243, 255, 0.22);
+    --cyan-glow: rgba(0, 243, 255, 0.45);
+    --warn: #ffaa00;
+    --crit: #ff2a55;
+    --text: #dcf9ff;
+    --muted: #5a8fa4;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Consolas', 'Cascadia Code', 'Segoe UI', monospace;
+  }
+  body {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(circle at 50% 54%, rgba(0, 243, 255, 0.14), transparent 62%),
+      linear-gradient(rgba(0, 243, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 243, 255, 0.035) 1px, transparent 1px);
+    background-size: 100% 100%, 16px 16px, 16px 16px;
+    color: var(--text);
+    padding: 10px 12px;
+    user-select: none;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, transparent 1px, transparent 3px);
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  .hud-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--cyan-dim);
+    background: rgba(4, 18, 28, 0.9);
+    padding: 5px 10px;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+  .sys-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .core-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+    animation: pulse 2s infinite ease-in-out;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+  .sys-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: var(--cyan);
+    text-shadow: 0 0 8px var(--cyan-glow);
+  }
+  .sys-sub {
+    font-size: 9px;
+    color: var(--muted);
+    margin-left: 6px;
+  }
+  .controls {
+    display: flex;
+    gap: 6px;
+  }
+  .hud-btn {
+    background: rgba(0, 243, 255, 0.08);
+    color: var(--cyan);
+    border: 1px solid rgba(0, 243, 255, 0.35);
+    padding: 2px 8px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .hud-btn:hover {
+    background: rgba(0, 243, 255, 0.24);
+    box-shadow: 0 0 10px var(--cyan-glow);
+    color: #fff;
+  }
+  .hud-btn.armed {
+    background: rgba(0, 243, 255, 0.2);
+    border-color: var(--cyan);
+    color: #fff;
+  }
+  .spin {
+    display: inline-block;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { 100% { transform: rotate(360deg); } }
+
+  .arena {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 44px;
+    padding: 4px 0;
+  }
+
+  .reactor-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 116px;
+    height: 116px;
+    pointer-events: none;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .reactor-svg {
+    width: 116px;
+    height: 116px;
+    filter: drop-shadow(0 0 10px rgba(0, 243, 255, 0.35));
+  }
+  .ring-cw {
+    transform-origin: 60px 60px;
+    animation: spin 18s linear infinite;
+  }
+  .ring-ccw {
+    transform-origin: 60px 60px;
+    animation: spin-rev 12s linear infinite;
+  }
+  @keyframes spin-rev { 100% { transform: rotate(-360deg); } }
+
+  .reactor-readout {
+    position: absolute;
+    text-align: center;
+    background: radial-gradient(circle, rgba(3, 14, 22, 0.96) 58%, transparent 100%);
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .avg-tag {
+    font-size: 8px;
+    color: var(--muted);
+    letter-spacing: 0.8px;
+  }
+  .avg-val {
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 0 8px var(--cyan);
+    line-height: 1.1;
+  }
+  .avg-status {
+    font-size: 7.5px;
+    color: var(--cyan);
+    letter-spacing: 0.6px;
+  }
+
+  .mod-card {
+    background: var(--panel);
+    border: 1px solid rgba(0, 243, 255, 0.25);
+    padding: 8px 10px;
+    position: relative;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .mod-card:hover {
+    border-color: var(--cyan);
+    background: rgba(9, 32, 48, 0.94);
+  }
+  .mod-card.right {
+    padding-left: 24px;
+  }
+  .mod-card.left {
+    padding-right: 24px;
+  }
+  .mod-header {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: #9beeff;
+    border-bottom: 1px solid rgba(0, 243, 255, 0.14);
+    padding-bottom: 3px;
+    margin-bottom: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mod-body {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mini-ring {
+    width: 38px;
+    height: 38px;
+    transform: rotate(-90deg);
+    flex-shrink: 0;
+  }
+  .mod-stats {
+    min-width: 0;
+    flex: 1;
+  }
+  .mod-pct {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .mod-state {
+    font-size: 8.5px;
+    letter-spacing: 0.5px;
+    opacity: 0.9;
+  }
+  .mod-reset {
+    font-size: 9.5px;
+    color: var(--muted);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: help;
+  }
+
+  .hud-footer {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.8px;
+    border-top: 1px solid rgba(0, 243, 255, 0.15);
+    padding-top: 4px;
+  }
+</style>
+</head>
+<body>
+  <div class="hud-header">
+    <div class="sys-left">
+      <span class="core-dot"></span>
+      <span class="sys-title">SYS.QUOTA // MK-VII</span>
+      <span class="sys-sub" id="connCount">[4/4 ONLINE]</span>
+    </div>
+    <div class="controls">
+      <button class="hud-btn" id="alertBtn" onclick="armAlerts()">ALERTS: OFF</button>
+      <button class="hud-btn" onclick="testAlert()">TEST</button>
+      <button class="hud-btn" onclick="refreshNow()"><span id="icon">&#8635;</span> SYNC</button>
+    </div>
+  </div>
+
+  <div class="arena">
+    <div class="reactor-center">
+      <svg class="reactor-svg" viewBox="0 0 120 120">
+        <circle class="ring-cw" cx="60" cy="60" r="54" fill="none" stroke="rgba(0,243,255,0.28)" stroke-width="2" stroke-dasharray="2 4" />
+        <circle class="ring-ccw" cx="60" cy="60" r="46" fill="none" stroke="#00f3ff" stroke-width="3" stroke-dasharray="26 10 8 10" />
+        <circle cx="60" cy="60" r="38" fill="none" stroke="rgba(0,243,255,0.5)" stroke-width="1.5" />
+        <line x1="60" y1="2" x2="60" y2="10" stroke="#00f3ff" stroke-width="1.5" />
+        <line x1="60" y1="110" x2="60" y2="118" stroke="#00f3ff" stroke-width="1.5" />
+        <line x1="2" y1="60" x2="10" y2="60" stroke="#00f3ff" stroke-width="1.5" />
+        <line x1="110" y1="60" x2="118" y2="60" stroke="#00f3ff" stroke-width="1.5" />
+      </svg>
+      <div class="reactor-readout">
+        <span class="avg-tag">AVG</span>
+        <span class="avg-val" id="avgPct">--%</span>
+        <span class="avg-status">// ONLINE</span>
+      </div>
+    </div>
+
+    <div id="c0" class="mod-card left"></div>
+    <div id="c1" class="mod-card right"></div>
+    <div id="c2" class="mod-card left"></div>
+    <div id="c3" class="mod-card right"></div>
+  </div>
+
+  <div class="hud-footer">
+    <span>J.A.R.V.I.S. // INTEL_GRID_MK_VII</span>
+    <span id="updated">INITIALIZING...</span>
+  </div>
+
+<script>
+const MOD_PREFIX = ['MOD-01', 'MOD-02', 'MOD-03', 'MOD-04'];
+let alertsArmed = localStorage.getItem('hud_alerts_armed') === '1';
+let audioCtx = null;
+
+function updateAlertBtn() {
+  const btn = document.getElementById('alertBtn');
+  btn.textContent = alertsArmed ? 'ALERTS: ON' : 'ALERTS: OFF';
+  btn.classList.toggle('armed', alertsArmed);
+}
+updateAlertBtn();
+
+async function armAlerts() {
+  alertsArmed = !alertsArmed;
+  localStorage.setItem('hud_alerts_armed', alertsArmed ? '1' : '0');
+  updateAlertBtn();
+
+  if (alertsArmed) {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    if ('Notification' in window && Notification.permission !== 'granted') {
+      await Notification.requestPermission();
+    }
+    playHudChime('arm');
+  }
+}
+
+function playHudChime(type = 'restore') {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    const now = audioCtx.currentTime;
+    const notes = type === 'arm' ? [523.25, 783.99] : [587.33, 880.00, 1174.66];
+
+    notes.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+
+      gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.11 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.28);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.3);
+    });
+  } catch (e) {
+    console.warn('Audio blocked until user gesture:', e);
+  }
+}
+
+function sendToast(title, body) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification(title, { body, silent: true });
+  }
+}
+
+function testAlert() {
+  playHudChime('restore');
+  if ('Notification' in window && Notification.permission !== 'granted') {
+    Notification.requestPermission().then(p => {
+      if (p === 'granted') sendToast('J.A.R.V.I.S. // TELEMETRY TEST', 'Audio synthesizer & desktop toast alerts operational.');
+    });
+  } else {
+    sendToast('J.A.R.V.I.S. // TELEMETRY TEST', 'Audio synthesizer & desktop toast alerts operational.');
+  }
+}
+
+function checkQuotaRestores(tools) {
+  const prev = JSON.parse(localStorage.getItem('hud_prev_quotas') || '{}');
+  const next = {};
+
+  for (const t of tools) {
+    if (t.status === 'ok' && typeof t.remainingPct === 'number') {
+      next[t.name] = t.remainingPct;
+      const oldPct = prev[t.name];
+      if (alertsArmed && oldPct !== undefined && oldPct <= 5 && t.remainingPct >= 50) {
+        playHudChime('restore');
+        sendToast(`QUOTA RESTORED // ${t.name.toUpperCase()}`, `${t.name} is back online at ${t.remainingPct}% capacity.`);
+      }
+    }
+  }
+  localStorage.setItem('hud_prev_quotas', JSON.stringify(next));
+}
+
+function formatCountdown(iso) {
+  if (!iso) return { label: 'STATUS // UNUSED', exact: 'No active rolling window' };
+  const date = new Date(iso);
+  if (isNaN(date.getTime())) return { label: iso.toUpperCase(), exact: iso };
+
+  const exact = date.toLocaleString([], {
+    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+
+  const diff = date - Date.now();
+  if (diff <= 0) return { label: 'RESETTING NOW', exact };
+
+  const hrs = Math.floor(diff / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  if (hrs >= 24) {
+    const days = Math.floor(hrs / 24);
+    return { label: `T-${days}D ${hrs % 24}H`, exact };
+  }
+  return { label: `T-${hrs}H ${mins}M`, exact };
+}
+
+function getTelemetryState(pct) {
+  if (pct > 50) return { color: '#00f3ff', tag: '// READY' };
+  if (pct > 15) return { color: '#ffaa00', tag: '// LOW' };
+  return { color: '#ff2a55', tag: '// DEPLETED' };
+}
+
+function render(data) {
+  if (!data.tools || data.tools.length === 0) return false;
+  checkQuotaRestores(data.tools);
+
+  const radius = 15;
+  const circumference = 2 * Math.PI * radius;
+  let validSum = 0;
+  let validCount = 0;
+
+  data.tools.slice(0, 4).forEach((t, i) => {
+    const card = document.getElementById(`c${i}`);
+    const isOk = t.status === 'ok';
+    const pct = isOk ? (t.remainingPct ?? 0) : 0;
+    if (isOk) { validSum += pct; validCount++; }
+
+    const { color, tag } = isOk ? getTelemetryState(pct) : { color: '#ff2a55', tag: '// ERROR' };
+    const offset = circumference - (pct / 100) * circumference;
+    const { label, exact } = isOk ? formatCountdown(t.resetAt) : { label: t.detail, exact: t.detail };
+
+    card.title = `Exact restore: ${exact}`;
+    card.innerHTML = `
+      <div class="mod-header">${MOD_PREFIX[i]} // ${t.name.toUpperCase()}</div>
+      <div class="mod-body">
+        <svg class="mini-ring" viewBox="0 0 38 38">
+          <circle cx="19" cy="19" r="${radius}" fill="none" stroke="rgba(0,243,255,0.14)" stroke-width="3.2" />
+          <circle cx="19" cy="19" r="${radius}" fill="none" stroke="${color}" stroke-width="3.2"
+            stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" stroke-linecap="round"
+            style="filter: drop-shadow(0 0 4px ${color}); transition: stroke-dashoffset 0.6s ease;" />
+        </svg>
+        <div class="mod-stats">
+          <div class="mod-pct" style="color:${color}">${isOk ? pct + '%' : 'ERR'} <span class="mod-state">${tag}</span></div>
+          <div class="mod-reset" style="color:${isOk && pct <= 15 ? '#ff7591' : '#7fb3c8'}">${label}</div>
+        </div>
+      </div>`;
+  });
+
+  const avg = validCount > 0 ? Math.round(validSum / validCount) : 0;
+  document.getElementById('avgPct').textContent = `${avg}%`;
+  document.getElementById('connCount').textContent = `[${validCount}/4 ONLINE]`;
+
+  if (data.updatedAt) {
+    const synced = new Date(data.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    document.getElementById('updated').textContent = `SYNCED LIVE // ${synced}`;
+  }
+  return true;
+}
+
+async function load() {
+  try {
+    const res = await fetch('/api/usage');
+    const ready = render(await res.json());
+    if (!ready) setTimeout(load, 400);
+  } catch {
+    setTimeout(load, 400);
+  }
+}
+
+async function refreshNow() {
+  const icon = document.getElementById('icon');
+  icon.classList.add('spin');
+  try {
+    const res = await fetch('/api/refresh');
+    render(await res.json());
+  } finally {
+    setTimeout(() => icon.classList.remove('spin'), 350);
+  }
+}
+
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>
